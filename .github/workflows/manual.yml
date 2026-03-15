@@ -1,0 +1,101 @@
+# ============================================================
+# Workflow: Manual Deploy
+# ============================================================
+# This workflow demonstrates the `workflow_dispatch` trigger,
+# which allows you to run a workflow manually from the GitHub
+# Actions tab with custom inputs.
+#
+# Key concepts demonstrated:
+#   - workflow_dispatch trigger (manual "Run workflow" button)
+#   - Input types: choice (dropdown), boolean (checkbox), string
+#   - Accessing inputs in steps with ${{ inputs.xxx }}
+#   - Conditional steps based on inputs
+# ============================================================
+
+name: Manual Deploy
+
+# --- Trigger ---
+# workflow_dispatch creates a "Run workflow" button in the Actions tab.
+# You can define custom inputs that appear as form fields.
+on:
+  workflow_dispatch:
+    inputs:
+      # --- Input 1: Environment (dropdown) ---
+      environment:
+        description: 'Target environment to deploy to'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+
+      # --- Input 2: Debug mode (checkbox) ---
+      debug:
+        description: 'Enable debug logging'
+        required: false
+        type: boolean
+        default: false
+
+      # --- Input 3: Version tag (free text) ---
+      version:
+        description: 'Version tag to deploy (e.g., v1.2.3)'
+        required: true
+        type: string
+        default: 'latest'
+
+jobs:
+  deploy:
+    name: "Deploy to ${{ inputs.environment }}"
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Show the selected inputs
+      - name: Display deployment parameters
+        run: |
+          echo "============================================"
+          echo "  Deployment Configuration"
+          echo "============================================"
+          echo "Environment: ${{ inputs.environment }}"
+          echo "Version:     ${{ inputs.version }}"
+          echo "Debug mode:  ${{ inputs.debug }}"
+          echo "Triggered by: ${{ github.actor }}"
+          echo "============================================"
+
+      # Step 2: Checkout the code
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Step 3: Conditional step -- only runs if debug is true
+      - name: Debug info (only when debug is enabled)
+        if: ${{ inputs.debug == true }}
+        run: |
+          echo "=== DEBUG MODE ENABLED ==="
+          echo "GitHub context:"
+          echo "  Repository: ${{ github.repository }}"
+          echo "  Ref: ${{ github.ref }}"
+          echo "  SHA: ${{ github.sha }}"
+          echo "  Workflow: ${{ github.workflow }}"
+          echo ""
+          echo "Runner info:"
+          echo "  OS: ${{ runner.os }}"
+          echo "  Arch: ${{ runner.arch }}"
+          echo ""
+          echo "Files in repo:"
+          ls -la
+
+      # Step 4: Run the deploy script with the selected environment
+      - name: Run deployment
+        run: bash deploy.sh
+        env:
+          DEPLOY_ENV: ${{ inputs.environment }}
+          DEPLOY_VERSION: ${{ inputs.version }}
+
+      # Step 5: Show a production warning if deploying to prod
+      - name: Production deployment notice
+        if: ${{ inputs.environment == 'production' }}
+        run: |
+          echo "============================================"
+          echo "  WARNING: Production deployment completed!"
+          echo "  Version ${{ inputs.version }} is now live."
+          echo "============================================"
